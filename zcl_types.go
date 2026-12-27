@@ -55,7 +55,7 @@ const (
 	TypeEnum8  AttributeDataType = 0x30
 	TypeEnum16 AttributeDataType = 0x31
 
-	TypeFloatSemi   AttributeDataType = 0x38
+	TypeFloatSemi   AttributeDataType = 0x38 // float32 in Go, 16 bits on the wire
 	TypeFloatSingle AttributeDataType = 0x39
 	TypeFloatDouble AttributeDataType = 0x3a
 

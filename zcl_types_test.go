@@ -4,6 +4,7 @@ import (
 	"github.com/shimmeringbee/bytecodec"
 	"github.com/shimmeringbee/zigbee"
 	"github.com/stretchr/testify/assert"
+	"math"
 	"testing"
 )
 
@@ -899,6 +900,54 @@ func Test_AttributeDataTypeValue(t *testing.T) {
 		err = bytecodec.Unmarshal(expectedBytes, &actualValue)
 		assert.NoError(t, err)
 		assert.Equal(t, expectedValue, actualValue)
+	})
+
+	t.Run("marshaling and unmarshaling of semi precision floating point", func(t *testing.T) {
+		for _, tc := range []struct {
+			value float32
+			bits  uint16
+		}{
+			{0, 0x0000},
+			{float32(math.Copysign(0, -1)), 0x8000},
+			{-2.5, 0xc100},
+			{2, 0x4000},
+			{0x1p-14, 0x0400},
+			{0x1p-24, 0x0001},
+			{65504, 0x7bff},
+			{float32(math.Inf(1)), 0x7c00},
+			{float32(math.Inf(-1)), 0xfc00},
+		} {
+			value := &AttributeDataTypeValue{DataType: TypeFloatSemi, Value: tc.value}
+			wire := []byte{0x38, byte(tc.bits), byte(tc.bits >> 8)}
+			encoded, err := bytecodec.Marshal(&value)
+			assert.NoError(t, err)
+			assert.Equal(t, wire, encoded)
+
+			decoded := &AttributeDataTypeValue{}
+			if assert.NoError(t, bytecodec.Unmarshal(wire, &decoded)) &&
+				assert.IsType(t, float32(0), decoded.Value) {
+				assert.Equal(t, math.Float32bits(tc.value), math.Float32bits(decoded.Value.(float32)))
+			}
+		}
+	})
+
+	t.Run("semi precision NaN", func(t *testing.T) {
+		value := &AttributeDataTypeValue{DataType: TypeFloatSemi, Value: math.Float32frombits(0x7fc00000)}
+		encoded, err := bytecodec.Marshal(&value)
+		assert.NoError(t, err)
+		assert.Equal(t, []byte{0x38, 0x00, 0x7e}, encoded)
+
+		decoded := &AttributeDataTypeValue{}
+		if assert.NoError(t, bytecodec.Unmarshal(encoded, &decoded)) {
+			assert.True(t, math.IsNaN(float64(decoded.Value.(float32))))
+		}
+	})
+
+	t.Run("semi precision rejects wrong types and incomplete values", func(t *testing.T) {
+		value := &AttributeDataTypeValue{DataType: TypeFloatSemi, Value: "invalid"}
+		_, err := bytecodec.Marshal(&value)
+		assert.Error(t, err)
+		assert.Error(t, bytecodec.Unmarshal([]byte{0x38, 0x00}, &value))
 	})
 
 	t.Run("marshaling and unmarshaling of single precision floating point", func(t *testing.T) {
