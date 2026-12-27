@@ -6,6 +6,7 @@ import (
 	"github.com/shimmeringbee/bytecodec"
 	"github.com/shimmeringbee/bytecodec/bitbuffer"
 	"github.com/shimmeringbee/zigbee"
+	"github.com/x448/float16"
 	"math"
 )
 
@@ -111,6 +112,8 @@ func marshalZCLType(bb *bitbuffer.BitBuffer, ctx bytecodec.Context, dt Attribute
 		return marshalStructure(bb, ctx, v)
 	case TypeArray, TypeSet, TypeBag:
 		return marshalSlice(bb, ctx, v)
+	case TypeFloatSemi:
+		return marshalFloatSemi(bb, v)
 	case TypeFloatSingle:
 		return marshalFloatSingle(bb, v)
 	case TypeFloatDouble:
@@ -340,6 +343,16 @@ func marshalSlice(bb *bitbuffer.BitBuffer, ctx bytecodec.Context, v interface{})
 	}
 
 	return nil
+}
+
+func marshalFloatSemi(bb *bitbuffer.BitBuffer, v interface{}) error {
+	value, ok := v.(float32)
+	if !ok {
+		return errors.New("could not cast value")
+	}
+
+	bits := float16.Fromfloat32(value).Bits()
+	return bb.WriteUint(uint64(bits), bitbuffer.LittleEndian, 16)
 }
 
 func marshalFloatSingle(bb *bitbuffer.BitBuffer, v interface{}) error {

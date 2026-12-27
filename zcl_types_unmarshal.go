@@ -5,6 +5,7 @@ import (
 	"github.com/shimmeringbee/bytecodec"
 	"github.com/shimmeringbee/bytecodec/bitbuffer"
 	"github.com/shimmeringbee/zigbee"
+	"github.com/x448/float16"
 	"math"
 )
 
@@ -122,6 +123,8 @@ func unmarshalZCLType(bb *bitbuffer.BitBuffer, dt AttributeDataType, ctx bytecod
 		return unmarshalStructure(bb, ctx)
 	case TypeArray, TypeSet, TypeBag:
 		return unmarshalSlice(bb, ctx)
+	case TypeFloatSemi:
+		return unmarshalFloatSemi(bb)
 	case TypeFloatSingle:
 		return unmarshalFloatSingle(bb)
 	case TypeFloatDouble:
@@ -354,6 +357,14 @@ func unmarshalSlice(bb *bitbuffer.BitBuffer, ctx bytecodec.Context) (interface{}
 	}
 
 	return value, nil
+}
+
+func unmarshalFloatSemi(bb *bitbuffer.BitBuffer) (interface{}, error) {
+	bits, err := bb.ReadUint(bitbuffer.LittleEndian, 16)
+	if err != nil {
+		return nil, err
+	}
+	return float16.Frombits(uint16(bits)).Float32(), nil
 }
 
 func unmarshalFloatSingle(bb *bitbuffer.BitBuffer) (interface{}, error) {
